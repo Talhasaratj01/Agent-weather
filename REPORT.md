@@ -1,6 +1,6 @@
 # Report: Karachi 24-hour weather and air quality forecast
 
-Status of the numbers in this report: sections 1 to 4 and the drift calibration in 5.2 come from a full local run of the pipelines on three years of real Open-Meteo data (20 Dec 2023 to 19 Dec 2026, 26,281 hourly records). Sections 5.1 and 5.3 describe live behaviour and are still to be filled in from the dashboard logs once the deployed system has run for a few days.
+Status of the numbers in this report: sections 1 to 4 come from the first run of the deployed pipelines on GitHub Actions and Hopsworks on 19 Dec 2026, on three years of real Open-Meteo data (20 Dec 2023 to 19 Dec 2026, 26,281 hourly records). The drift calibration in 5.2 is a local replay on the same data. Sections 5.1 and 5.3 describe live behaviour and are still to be filled in from the dashboard logs once the deployed system has run for a few days.
 
 ## 1. Data sources
 
@@ -40,38 +40,38 @@ Validation RMSE (lower is better; the promoted model is in bold):
 
 | Target | Naive | Random Forest | Prophet | LSTM |
 |---|---|---|---|---|
-| AQI | 13.414 | **10.630** | 12.612 | 13.848 |
-| Temperature (°C) | 0.898 | **0.866** | 1.200 | 1.025 |
-| Precipitation (mm) | 0.066 | **0.056** | 0.088 | 0.058 |
-| Rain (0/1) | 0.346 | **0.268** | 0.275 | 0.298 |
-| Humidity (%) | 10.067 | **9.057** | 9.561 | 10.254 |
-| UV index | 0.516 | 0.466 | **0.462** | 0.545 |
-| Wind speed (km/h) | 2.979 | **2.735** | 2.939 | 3.724 |
-| Wind direction, sine | 0.389 | **0.329** | 0.343 | 0.374 |
-| Wind direction, cosine | 0.335 | **0.288** | 0.306 | 0.349 |
+| AQI | 13.414 | **10.647** | 12.632 | 12.876 |
+| Temperature (°C) | 0.897 | **0.865** | 1.313 | 1.005 |
+| Precipitation (mm) | 0.066 | **0.056** | 0.088 | 0.063 |
+| Rain (0/1) | 0.346 | **0.269** | 0.275 | 0.296 |
+| Humidity (%) | 10.068 | **9.052** | 9.466 | 10.255 |
+| UV index | 0.516 | 0.465 | **0.462** | 0.574 |
+| Wind speed (km/h) | 2.979 | **2.740** | 2.977 | 3.730 |
+| Wind direction, sine | 0.389 | **0.329** | 0.343 | 0.379 |
+| Wind direction, cosine | 0.334 | **0.288** | 0.306 | 0.370 |
 
 Promoted models, all three scores:
 
 | Target | Model | RMSE | MAE | R² |
 |---|---|---|---|---|
-| AQI | Random Forest | 10.630 | 7.361 | 0.668 |
-| Temperature | Random Forest | 0.866 | 0.591 | 0.931 |
-| Precipitation | Random Forest | 0.056 | 0.022 | -0.130 |
-| Rain | Random Forest | 0.268 | 0.135 | 0.174 |
-| Humidity | Random Forest | 9.057 | 5.753 | 0.751 |
-| UV index | Prophet | 0.462 | 0.226 | 0.964 |
-| Wind speed | Random Forest | 2.735 | 2.134 | 0.633 |
-| Wind direction, sine | Random Forest | 0.329 | 0.196 | 0.539 |
-| Wind direction, cosine | Random Forest | 0.288 | 0.209 | 0.708 |
+| AQI | Random Forest | 10.647 | 7.359 | 0.668 |
+| Temperature | Random Forest | 0.865 | 0.591 | 0.931 |
+| Precipitation | Random Forest | 0.056 | 0.022 | -0.139 |
+| Rain | Random Forest | 0.269 | 0.135 | 0.168 |
+| Humidity | Random Forest | 9.052 | 5.762 | 0.752 |
+| UV index | Prophet | 0.462 | 0.225 | 0.964 |
+| Wind speed | Random Forest | 2.740 | 2.141 | 0.632 |
+| Wind direction, sine | Random Forest | 0.329 | 0.194 | 0.540 |
+| Wind direction, cosine | Random Forest | 0.288 | 0.209 | 0.707 |
 
 What the scores say:
 
-- The promoted model beats the naive baseline on all nine targets, by 4% (temperature) to 23% (rain) in RMSE. The margin is smallest for temperature because Karachi's temperature repeats closely from one day to the next, so "same as yesterday" is already a strong forecast.
+- The promoted model beats the naive baseline on all nine targets, by 4% (temperature) to 22% (rain) in RMSE. The margin is smallest for temperature because Karachi's temperature repeats closely from one day to the next, so "same as yesterday" is already a strong forecast.
 - Random Forest wins eight targets. Prophet wins UV index, which is almost purely a daily and seasonal cycle.
-- The LSTM is behind the Random Forest on every target and behind the naive baseline on six of nine.
+- The LSTM is behind the Random Forest on every target and behind the naive baseline on five of nine.
 - Rain is the weakest forecast. R² is 0.17 for the rain indicator and negative for the amount in mm: the model is better than "same as yesterday", but for the amount it is still worse than always predicting the average of the window. Rain in Karachi falls in a few short spells, and the hour-by-hour amount 24 hours ahead is close to unpredictable from these features.
 
-A new model replaces the registry model for a target only when it scores a lower RMSE than the current one on the same validation window. SHAP values are computed for the Random Forest with `TreeExplainer` and shown per target on the dashboard. A full training run takes about 8 minutes on a laptop.
+A new model replaces the registry model for a target only when it scores a lower RMSE than the current one on the same validation window. SHAP values are computed for the Random Forest with `TreeExplainer` and shown per target on the dashboard. A full training run takes about 8 minutes on a GitHub Actions runner.
 
 ## 4. Issues and fixes
 
