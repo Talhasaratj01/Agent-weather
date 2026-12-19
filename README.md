@@ -2,7 +2,7 @@
 
 Forecasts six metrics for Karachi 24 hours ahead: AQI, temperature, precipitation (mm and rain probability), humidity, UV index, and wind (speed and direction). Everything runs on free managed services: GitHub Actions for scheduling, Hopsworks for the Feature Store and Model Registry, Groq for the LLM, and Streamlit Community Cloud for the dashboard.
 
-Dashboard: _add the deployed URL here_
+Dashboard: https://agent-weather-5qfjdpmikqfohuryxystfe.streamlit.app/
 
 Report: [REPORT.md](REPORT.md)
 
