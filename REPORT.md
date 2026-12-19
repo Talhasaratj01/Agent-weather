@@ -7,12 +7,12 @@ Status of the numbers in this report: sections 1 to 4 and the drift calibration 
 | Source | What it provides | Role |
 |---|---|---|
 | Open-Meteo (no key) | Hourly temperature, humidity, precipitation, wind speed and direction, pressure, cloud cover, UV index; US AQI, PM2.5, PM10, NO2, O3 | The only source with a free hourly history, so the three-year backfill is built from it. Also used every hour. |
-| OpenWeather (free key) | Current weather, hourly pollutant history | Second source for weather and pollutants in the hourly run. |
-| AQICN (free token) | Current station AQI | Second source for AQI in the hourly run. |
+| OpenWeather (free key) | Current weather, hourly pollutants for the last two days | Fallback for weather and pollutants in the hourly run. |
+| AQICN (free token) | Current station AQI | Fallback for AQI in the hourly run. |
 
 OpenWeather's UV index and weather history are only in One Call 3.0, which needs a payment card, so UV and the weather backfill come from Open-Meteo.
 
-Every source keeps its own columns in the `raw_observations` feature group. The fused record for an hour is the mean of the sources that reported a variable. AQI and wind direction use source priority instead (Open-Meteo first): a station AQI and a modelled AQI are not on the same footing, and an angle cannot be averaged. A source that fails is logged and skipped, and the run continues on the others.
+Every source keeps its own columns in the `raw_observations` feature group. The fused record for an hour takes each variable from the first source that reported it: Open-Meteo, then OpenWeather, then AQICN. Averaging was the first design and was dropped once real keys were in place, because the sources disagree far too much. Over 19 December, PM10 averaged 67 µg/m³ in Open-Meteo and 199 in OpenWeather, NO2 38 against 1.4, and the AQICN station reported AQI 100 while Open-Meteo's was 157. Only Open-Meteo has history, so an average would make every live record differ from the three years the models were trained on. A source that fails is logged and skipped, and the run continues on the others.
 
 ## 2. Imputation
 
@@ -84,6 +84,7 @@ A new model replaces the registry model for a target only when it scores a lower
 | Model drift at "72-hour RMSE above 1.5 times validation RMSE" flagged 63% of hours inside the validation window itself. | 7-day window and a threshold of 2. See 5.2. |
 | Predicting the 24-hour change instead of the value was tried for the Random Forest on the one-year data. It helped wind speed only and hurt AQI. | Not adopted. |
 | The Groq models first chosen (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`) have been shut down. | `openai/gpt-oss-120b` with `openai/gpt-oss-20b` as the second attempt, then a template. |
+| OpenWeather's pollutant history answers only for the last three days; older ranges return 504. Its values are also far from Open-Meteo's (see section 1). | No OpenWeather backfill; fusion changed from the mean of the sources to source priority. |
 | Hopsworks feature groups default to the Delta format, and its Delta writer has no Windows build, so the pipelines cannot write from a Windows laptop. | The pipelines write from GitHub Actions (Linux), including the first backfill, which is a manual run of the hourly workflow with `days` = 1095. |
 | The Hopsworks client (5.3.1) was newer than the free cluster's backend (5.2.5). | Pinned the client to 5.2.5. |
 | A free dashboard host cannot install PyTorch and Prophet comfortably. | The dashboard only reads feature groups (forecasts, metrics and SHAP values are stored there), so it needs neither the models nor those libraries. |

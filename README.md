@@ -33,10 +33,10 @@ dashboard (Streamlit) reads everything from Hopsworks
 | Source | Used for | Key |
 |---|---|---|
 | Open-Meteo | Hourly weather, UV index, US AQI and pollutants, past and present | none |
-| OpenWeather | Current weather, pollutant history | free key |
+| OpenWeather | Current weather, pollutants for the last two days | free key |
 | AQICN | Current station AQI | free token |
 
-**Fusion.** Each source keeps its own columns in `raw_observations` (`om_`, `ow_`, `aqicn_`). One fused record per hour is built as the mean of the sources that reported a variable. Two variables use source priority instead: AQI (Open-Meteo, then AQICN) and wind direction (Open-Meteo, then OpenWeather). Open-Meteo leads for AQI because the backfill is built from it and a station reading is on a different footing from a model value; an angle cannot be averaged.
+**Fusion.** Each source keeps its own columns in `raw_observations` (`om_`, `ow_`, `aqicn_`). One fused record per hour takes each variable from the first source that reported it: Open-Meteo, then OpenWeather, then AQICN. Open-Meteo leads because the history is built from it; the sources disagree too much to average (see the report), so the others fill its gaps.
 
 **Imputation.** After fusion, on a complete hourly index: linear interpolation for up to 6 hours into a gap, then the value from the same hour of the previous day, then forward fill. Wind direction is imputed as sine and cosine.
 

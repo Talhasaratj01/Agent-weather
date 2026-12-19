@@ -21,11 +21,8 @@ BASE = [
     "no2",
     "o3",
 ]
-# Open-Meteo leads because the backfill is built from it; averaging would also be wrong for an angle.
-PRIORITY = {
-    "aqi": ["om_aqi", "aqicn_aqi"],
-    "wind_direction": ["om_wind_direction", "ow_wind_direction"],
-}
+# Open-Meteo leads because the backfill is built from it; the other sources fill its gaps.
+SOURCE_PRIORITY = ["om", "ow", "aqicn"]
 TRENDED = ["aqi", "temperature", "precipitation", "humidity", "uv_index", "wind_speed", "pressure", "pm2_5"]
 TREND_STATS = ["change_1h", "mean_6h", "mean_24h"]
 FEATURES = (
@@ -40,10 +37,8 @@ def fuse(raw):
     raw = raw.asfreq("h")
     fused = pd.DataFrame(index=raw.index)
     for name in BASE + ["wind_direction"]:
-        if name in PRIORITY:
-            fused[name] = raw[PRIORITY[name]].bfill(axis=1).iloc[:, 0]
-        else:
-            fused[name] = raw.filter(regex=f"^[a-z]+_{name}$").mean(axis=1)
+        columns = [f"{source}_{name}" for source in SOURCE_PRIORITY if f"{source}_{name}" in raw]
+        fused[name] = raw[columns].bfill(axis=1).iloc[:, 0]
     return fused
 
 
