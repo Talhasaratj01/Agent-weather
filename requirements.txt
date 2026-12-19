@@ -1,0 +1,6 @@
+hopsworks[python]==5.2.5
+joblib==1.6.0
+pandas==2.3.3
+plotly==7.2.0
+python-dotenv==1.2.4
+streamlit==1.65.0
