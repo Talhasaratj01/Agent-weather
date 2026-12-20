@@ -1,6 +1,6 @@
 # Report: Karachi 24-hour weather and air quality forecast
 
-Status of the numbers in this report: sections 1 to 4 come from the first run of the deployed pipelines on GitHub Actions and Hopsworks on 19 Dec 2026, on three years of real Open-Meteo data (20 Dec 2023 to 19 Dec 2026, 26,281 hourly records). The drift calibration in 5.2 is a local replay on the same data. Sections 5.1 and 5.3 describe live behaviour and are still to be filled in from the dashboard logs once the deployed system has run for a few days.
+Status of the numbers in this report: sections 1 to 4 come from the first run of the deployed pipelines on GitHub Actions and Hopsworks on 19 Dec 2026, on three years of real Open-Meteo data (20 Dec 2023 to 19 Dec 2026, 26,281 hourly records). The drift calibration in 5.2 is a local replay on the same data. The live figures in section 5 cover the first 18 hours of operation (19 Dec 19:35 to 20 Dec 13:15, Karachi time): five agent runs and two training runs. That is a short window, so they show that the system works rather than how well it performs over time; the dashboard shows the current logs.
 
 ## 1. Data sources
 
@@ -71,7 +71,7 @@ What the scores say:
 - The LSTM is behind the Random Forest on every target and behind the naive baseline on five of nine.
 - Rain is the weakest forecast. R² is 0.17 for the rain indicator and negative for the amount in mm: the model is better than "same as yesterday", but for the amount it is still worse than always predicting the average of the window. Rain in Karachi falls in a few short spells, and the hour-by-hour amount 24 hours ahead is close to unpredictable from these features.
 
-A new model replaces the registry model for a target only when it scores a lower RMSE than the current one on the same validation window. SHAP values are computed for the Random Forest with `TreeExplainer` and shown per target on the dashboard. A full training run takes about 8 minutes on a GitHub Actions runner.
+A new model replaces the registry model for a target only when it scores a lower RMSE than the current one on the same validation window. In the second training run (20 Dec, scheduled) the new candidate won for five targets (temperature, precipitation, humidity and both wind direction targets) and the registry model was kept for the other four. SHAP values are computed for the Random Forest with `TreeExplainer` and shown per target on the dashboard. A full training run takes about 8 minutes on a GitHub Actions runner.
 
 ## 4. Issues and fixes
 
@@ -87,27 +87,34 @@ A new model replaces the registry model for a target only when it scores a lower
 | OpenWeather's pollutant history answers only for the last three days; older ranges return 504. Its values are also far from Open-Meteo's (see section 1). | No OpenWeather backfill; fusion changed from the mean of the sources to source priority. |
 | Hopsworks feature groups default to the Delta format, and its Delta writer has no Windows build, so the pipelines cannot write from a Windows laptop. | The pipelines write from GitHub Actions (Linux), including the first backfill, which is a manual run of the hourly workflow with `days` = 1095. |
 | The Hopsworks client (5.3.1) was newer than the free cluster's backend (5.2.5). | Pinned the client to 5.2.5. |
+| GitHub's free scheduler does not keep to the cron times. No scheduled run started in the first seven hours after the push; since then the hourly workflow has run every 3 to 6 hours, and the daily training ran 5 hours late. | Left as is, because no data is lost: each run re-fetches the last two days, so skipped hours are filled in, and each forecast covers the next 24 hours. The schedule was moved from minute 5 to minute 17, away from the busiest part of the hour. |
 | A free dashboard host cannot install PyTorch and Prophet comfortably. | The dashboard only reads feature groups (forecasts, metrics and SHAP values are stored there), so it needs neither the models nor those libraries. |
 
 ## 5. Agent performance
 
 ### 5.1 Alert quality
 
-To be filled in from the live `alerts` and `forecast_ledger` feature groups: for each alert, whether the observed value 24 hours later crossed the same threshold (hits, false alarms, misses), and how many alerts were worded by the LLM versus the template.
+Five agent runs produced one hazard each, always the same one: AQI "unhealthy for sensitive groups" (threshold 101), with a forecast peak of 131 to 138. Each run wrote one message per audience, so 15 messages, all worded by the LLM and none by the template.
 
-From the local run: the only hazard forecast for 19 to 20 December was an AQI peak of 138 ("unhealthy for sensitive groups", threshold 101), against an observed AQI of 96 to 157 over the two days before. Whether that level was right will only be known from the next day's observations. One alert was issued for each of the three audiences, and the repeat run an hour later correctly did not treat it as a new alert or trigger a second report.
+- **Hits and false alarms**: four of the five runs can be checked against observations so far. The observed AQI was above 101 in every hour of all four, so four hits and no false alarms.
+- **Severity**: the observed AQI was 157 to 162 in all 21 hours since the first run, which is the next tier ("unhealthy", threshold 151). The alert was right that the air was unhealthy but one level too mild every time. The cause is the AQI forecast, which ran about 30 points low (see 5.2).
+- **Misses**: no other threshold was crossed in the observations (temperature up to 26.8 °C, UV index up to 4.8, humidity up to 80%, wind up to 9 km/h, no rain) and no other alert was issued.
+- **Repeat alerts**: the first run treated the hazard as new and triggered a weather report. The four later runs repeated the same hazard at the same severity and correctly did not trigger another report; the second report was the daily one.
+
+Both weather reports were written by the LLM. The figures in them match the forecast, but the wording overstates the rain: the forecast was 0.1 mm at a 4% chance, and the first headline said "Light Rain". The reports also call the highest hourly wind speed a gust.
 
 ### 5.2 Drift detection
 
 - **Data drift**: the 7-day mean of each observed variable against its training mean, in training standard deviations, threshold 2. Replayed over the three years of data, it would flag 2.4% of hours, mostly AQI (1.5%), then PM10, pressure and precipitation.
 - **Model drift**: forecast RMSE over the last 7 days divided by the validation RMSE of the deployed model, threshold 2. Replayed over the validation window, at least one target is over the threshold in 16% of hours: precipitation 6.6%, sine of wind direction 4.7%, temperature 3.1%, AQI 2.8%, humidity 2.3%, UV index 0.5%, and never for rain, wind speed or the cosine of wind direction. The highest ratio seen is 2.7. So a model-drift retraining can be expected in roughly one week out of six; the 24-hour cooldown keeps it to one run a day.
 - A drift event writes a team alert, logs the scores, and dispatches the training workflow, at most once per 24 hours. This was tested by injecting a +25 °C shift: both drift types fired, training was requested on the first check, the next check inside the cooldown only alerted the team, and a check 30 hours later requested training again.
-- In the local run on the latest seven days, the sine of wind direction scored 2.03 and produced a team alert; the next highest scores were humidity (1.97) and AQI (1.77).
+- Live data drift: 60 checks in five runs (12 variables each), none over the threshold. The highest score was 1.24, for PM2.5.
+- Live model drift: the agent starts scoring once 24 forecast hours have observations, and 18 had them at the time of writing, so nothing is logged yet. On those 18 hours the forecast RMSE was 0.65 °C for temperature (validation 0.87), 1.5 km/h for wind speed (2.74), 11.1% for humidity (9.05) and 30.7 for AQI (10.65). The AQI ratio is 2.9, above the threshold of 2, so a model-drift alert and a retraining request for AQI are expected within the next few runs if it stays there. The model forecast 131 to 138 while the observed AQI stayed at 157 to 162.
 
 Live drift events are listed on the Drift tab of the dashboard.
 
 ### 5.3 LLM call failures
 
-To be filled in from the live `agent_call_log` and `agent_failure_log` feature groups: number of calls, success rate, median latency, and the failures by cause.
+Seven LLM calls were made in the five runs: five by the alert agent and two by the report agent. All seven succeeded on the first model (`openai/gpt-oss-120b`), so the second model and the template were never needed and the failure log is empty. Latency was 0.6 to 1.7 seconds, median 0.9.
 
-Design: every attempt is logged with its prompt, response, latency and status. A call that errors, times out, or returns output that fails validation (the alert agent requires JSON with a message for each hazard and audience) counts as failed and the next model is tried; if both fail, the agent uses a fixed template, so a run never ends without alerts or a report. An agent that raises an exception is also written to the failure log. In the local run without a Groq key all calls failed as expected, and the template fallback produced the alerts and the report.
+Design: every attempt is logged with its prompt, response, latency and status. A call that errors, times out, or returns output that fails validation (the alert agent requires JSON with a message for each hazard and audience) counts as failed and the next model is tried; if both fail, the agent uses a fixed template, so a run never ends without alerts or a report. An agent that raises an exception is also written to the failure log. The fallback path has only been exercised locally: in a run without a Groq key all calls failed as expected, and the template produced the alerts and the report.
