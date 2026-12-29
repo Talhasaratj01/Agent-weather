@@ -5,7 +5,7 @@ from src import store
 from src.agents.alert import alert_agent
 from src.agents.drift import drift_agent
 from src.agents.forecast import forecast_agent
-from src.agents.report import report_agent, report_due
+from src.agents.report import report_agent
 from src.agents.state import State
 
 
@@ -27,11 +27,7 @@ def build_graph():
         graph.add_node(agent.__name__, logged(agent))
     graph.add_edge(START, "forecast_agent")
     graph.add_edge("forecast_agent", "alert_agent")
-    graph.add_conditional_edges(
-        "alert_agent",
-        lambda state: "report_agent" if report_due(state) else "drift_agent",
-        ["report_agent", "drift_agent"],
-    )
+    graph.add_edge("alert_agent", "report_agent")
     graph.add_edge("report_agent", "drift_agent")
     graph.add_edge("drift_agent", END)
     return graph.compile()

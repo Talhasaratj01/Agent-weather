@@ -1,7 +1,7 @@
 import pandas as pd
 
 from src import store
-from src.config import CITY, TIMEZONE
+from src.config import CITY
 from src.features import compass, wind_direction
 from src.llm import ask
 
@@ -13,17 +13,6 @@ Forecast:
 
 Active alerts:
 {alerts}"""
-
-
-def local_date(timestamp):
-    return timestamp.tz_localize("UTC").tz_convert(TIMEZONE).date()
-
-
-def report_due(state):
-    if state["new_alert"]:
-        return True
-    reports = store.read("weather_reports")
-    return reports.empty or local_date(reports["run_time"].max()) < local_date(state["run_time"])
 
 
 def summarize(forecast):
@@ -58,7 +47,7 @@ def report_agent(state):
                     "run_time": state["run_time"],
                     "report": report,
                     "source": source,
-                    "trigger": "new_alert" if state["new_alert"] else "daily",
+                    "trigger": "new_alert" if state["new_alert"] else "forecast",
                 }
             ]
         ),

@@ -16,9 +16,14 @@ AQICN_TOKEN = os.getenv("AQICN_TOKEN")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 LLM_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 
+REPOSITORY = os.getenv("GITHUB_REPOSITORY", "Talhasaratj01/Agent-weather")
+SNAPSHOT_DAYS = 8
+
 HORIZON = 24
 RAIN_THRESHOLD_MM = 0.1
 VALIDATION_FRACTION = 0.2
+# Validation-error quantiles that bound the forecast range.
+INTERVAL = (0.1, 0.9)
 
 TARGETS = [
     "aqi",

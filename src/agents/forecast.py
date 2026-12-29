@@ -1,8 +1,19 @@
+import numpy as np
 import pandas as pd
 
 from src import store
-from src.config import HORIZON
+from src.config import BOUNDS, HORIZON
 from src.models import LEAD, SEQUENCE_LENGTH, predict
+
+
+def predict_with_range(target, model, recent, interval):
+    values = predict(model, recent)[-HORIZON:]
+    low, high = interval.get(target, (np.nan, np.nan))
+    return {
+        "forecast": values,
+        "lower": np.clip(values + low, *BOUNDS[target]),
+        "upper": np.clip(values + high, *BOUNDS[target]),
+    }
 
 
 def forecast_agent(state):
@@ -18,7 +29,7 @@ def forecast_agent(state):
             {
                 "target_time": recent.index[-HORIZON:] + LEAD,
                 "metric": target,
-                "forecast": predict(model, recent)[-HORIZON:],
+                **predict_with_range(target, model, recent, bundle.get("interval", {})),
                 "model": model.family,
             }
         )

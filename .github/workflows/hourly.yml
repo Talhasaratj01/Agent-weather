@@ -7,9 +7,13 @@ on:
     inputs:
       days:
         description: Days of history to backfill (1095 for the first run); leave empty for a normal run
+      live:
+        description: Live run from the dashboard; results go to the fallback branch only, which is much faster
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency: hourly
@@ -21,6 +25,7 @@ env:
   HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
   GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  WRITE_HOPSWORKS: ${{ inputs.live && 'false' || 'true' }}
 
 jobs:
   run:
@@ -33,6 +38,18 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-pipeline.txt
       - run: pip install -r requirements-pipeline.txt
+      - name: Restore the fallback copy
+        run: |
+          mkdir fallback
+          if git fetch -q --depth 1 origin fallback; then git archive FETCH_HEAD | tar -x -C fallback; fi
       - run: python -m src.feature_pipeline --days ${{ inputs.days || 2 }}
       - if: ${{ !inputs.days }}
         run: python -m src.agents.graph
+      - name: Publish the fallback copy
+        if: ${{ always() && !inputs.days }}
+        working-directory: fallback
+        run: |
+          git init -q -b fallback
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Fallback copy"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" fallback
